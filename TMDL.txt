@@ -1,0 +1,188 @@
+createOrReplace
+
+	model Model
+		culture: en-US
+		defaultPowerBIDataSourceVersion: powerBI_V3
+		sourceQueryCulture: en-US
+		dataAccessOptions
+			legacyRedirects
+			returnErrorValuesAsNull
+
+		table pizza_sales
+			lineageTag: e7c7b349-9ab8-436b-a0dc-4edd19d97f52
+
+			measure 'Total Revenue' = SUM(pizza_sales[total_price])
+				formatString: #,0
+				lineageTag: 0002344d-e172-4d89-b5b7-34b4a7d7ea27
+
+			measure 'Total Orders' = DISTINCTCOUNT(pizza_sales[order_id])
+				formatString: #,0
+				lineageTag: 5a1a3fef-ee17-4116-ba9d-046f97fbd813
+
+			measure 'Total Pizzas Sold' = SUM(pizza_sales[quantity])
+				formatString: #,0
+				lineageTag: a9909395-d11c-436d-9469-d6729308d3f6
+
+			measure 'Avg Order Value' = DIVIDE([Total Revenue], [Total Orders])
+				formatString: #,0.00
+				lineageTag: a64e701c-81dc-4eca-8588-b1eb7be0f62c
+
+			measure 'Avg Pizzas per Order' = DIVIDE([Total Pizzas Sold], [Total Orders])
+				formatString: 0.00
+				lineageTag: 6ae7b2b4-2ca5-409c-91aa-f77ac66f0cde
+
+			measure 'Sales %' = DIVIDE([Total Revenue], CALCULATE([Total Revenue], ALLSELECTED(pizza_sales)))
+				formatString: 0.0%
+				lineageTag: 7793163d-1fca-4b56-9194-cf3c85448aaa
+
+			column order_id
+				dataType: int64
+				formatString: 0
+				lineageTag: 93d22948-818b-4665-ae15-b0629d383d61
+				summarizeBy: none
+				sourceColumn: order_id
+
+			column order_date
+				dataType: dateTime
+				formatString: Short Date
+				lineageTag: 7d6d4a53-44a4-4972-aa22-6372f2816108
+				summarizeBy: none
+				sourceColumn: order_date
+
+				annotation UnderlyingDateTimeDataType = Date
+
+			column quantity
+				dataType: int64
+				formatString: #,0
+				lineageTag: 5e8fee15-2c21-4d84-9ae1-20fd443a6d7e
+				summarizeBy: none
+				sourceColumn: quantity
+
+			column total_price
+				dataType: double
+				formatString: #,0.00
+				lineageTag: 56f24d23-3498-4b3a-9ebc-c8fd9f3a2c22
+				summarizeBy: none
+				sourceColumn: total_price
+
+			column pizza_size
+				dataType: string
+				lineageTag: 343166da-3b4a-427d-afcc-1deca19654d6
+				summarizeBy: none
+				sourceColumn: pizza_size
+
+			column pizza_category
+				dataType: string
+				lineageTag: 6efb9ede-fa1f-4ee2-8326-9a0269c2cd92
+				summarizeBy: none
+				sourceColumn: pizza_category
+
+			column pizza_name
+				dataType: string
+				lineageTag: 7773a1b8-575f-4ec9-979c-1bf307ef4957
+				summarizeBy: none
+				sourceColumn: pizza_name
+
+			partition pizza_sales = m
+				mode: import
+				source =
+						let
+						    Source = Sql.Database(ServerName, DatabaseName),
+						    Sales = Source{[Schema="dbo", Item="pizza_sales"]}[Data],
+						    Selected = Table.SelectColumns(Sales, {"order_id", "order_date", "quantity", "total_price", "pizza_size", "pizza_category", "pizza_name"}),
+						    Typed = Table.TransformColumnTypes(Selected, {{"order_id", Int64.Type}, {"order_date", type date}, {"quantity", Int64.Type}, {"total_price", type number}, {"pizza_size", type text}, {"pizza_category", type text}, {"pizza_name", type text}}, "en-US")
+						in
+						    Typed
+
+			annotation PBI_ResultType = Table
+
+		table Calendar
+			lineageTag: 76baabbe-94dd-44c9-9cf6-ff080c49f5eb
+			dataCategory: Time
+
+			column Date
+				dataType: dateTime
+				isKey
+				formatString: Short Date
+				lineageTag: f830e157-67c4-44b4-b108-ca045beb9582
+				summarizeBy: none
+				sourceColumn: Date
+
+				annotation UnderlyingDateTimeDataType = Date
+
+			column Year
+				dataType: int64
+				formatString: 0
+				lineageTag: d6a01153-38d2-42c5-ada8-b9431eb1f490
+				summarizeBy: none
+				sourceColumn: Year
+
+			column 'Month No'
+				dataType: int64
+				isHidden
+				formatString: 0
+				lineageTag: 551850ea-1b84-4ffb-89cf-1af4cf1c6a46
+				summarizeBy: none
+				sourceColumn: Month No
+
+			column Month
+				dataType: string
+				lineageTag: b33a0432-0894-462b-93dd-f057bc4440af
+				summarizeBy: none
+				sourceColumn: Month
+				sortByColumn: 'Month No'
+
+			column 'Day No'
+				dataType: int64
+				isHidden
+				formatString: 0
+				lineageTag: 5a9821eb-85e1-486a-81b7-9ab790d18bb8
+				summarizeBy: none
+				sourceColumn: Day No
+
+			column Day
+				dataType: string
+				lineageTag: 2dbf37a5-e733-4b48-96cb-731a58a185da
+				summarizeBy: none
+				sourceColumn: Day
+				sortByColumn: 'Day No'
+
+			partition Calendar = m
+				mode: import
+				source =
+						let
+						    Dates = List.Buffer(List.RemoveNulls(pizza_sales[order_date])),
+						    FirstDate = Date.StartOfYear(List.Min(Dates)),
+						    LastDate = Date.EndOfYear(List.Max(Dates)),
+						    DayList = List.Dates(FirstDate, Duration.Days(LastDate - FirstDate) + 1, #duration(1, 0, 0, 0)),
+						    Base = Table.FromList(DayList, Splitter.SplitByNothing(), type table [Date = date]),
+						    AddYear = Table.AddColumn(Base, "Year", each Date.Year([Date]), Int64.Type),
+						    AddMonthNo = Table.AddColumn(AddYear, "Month No", each Date.Month([Date]), Int64.Type),
+						    AddMonth = Table.AddColumn(AddMonthNo, "Month", each Date.ToText([Date], "MMM", "en-US"), type text),
+						    AddDayNo = Table.AddColumn(AddMonth, "Day No", each Date.DayOfWeek([Date], Day.Sunday) + 1, Int64.Type),
+						    AddDay = Table.AddColumn(AddDayNo, "Day", each Date.ToText([Date], "ddd", "en-US"), type text)
+						in
+						    AddDay
+
+		relationship 6886c154-6eca-4420-af3f-4610307531ff
+			fromColumn: pizza_sales.order_date
+			toColumn: Calendar.Date
+
+		/// SQL Server name, as shown in the SSMS Connect window
+		expression ServerName = "DESKTOP-UBKQ910\SQLEXPRESS" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+			lineageTag: 3f427f37-7da5-4c52-b350-f50eb6052bca
+
+			annotation PBI_ResultType = Text
+
+		/// Database that holds dbo.pizza_sales
+		expression DatabaseName = "Pizza DP" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+			lineageTag: b18a5449-ac9b-4451-a794-8f245ae4d4f4
+
+			annotation PBI_ResultType = Text
+
+		annotation PBI_QueryOrder = ["ServerName","DatabaseName","pizza_sales","Calendar"]
+
+		annotation __PBI_TimeIntelligenceEnabled = 0
+
+		annotation PBI_ProTooling = ["DevMode","TMDLView_Desktop"]
+

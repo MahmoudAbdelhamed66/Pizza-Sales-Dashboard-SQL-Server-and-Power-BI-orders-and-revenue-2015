@@ -1,0 +1,153 @@
+Use [Pizza DP]
+GO
+CREATE OR ALTER VIEW All_Pizza_Sales AS
+select * from pizza_sales
+GO
+
+/* ====== KPI Views ====== */
+
+/* 1) Total Revenue */
+
+CREATE OR ALTER VIEW dbo.vw_KPI_1_Total_Revenue AS
+select SUM(total_price) AS [Total Revenue]
+from pizza_sales
+GO
+/* 2) Average Order Value */
+CREATE OR ALTER VIEW dbo.vw_KPI_2_Avg_Order_Value AS
+SELECT SUM(total_price) / COUNT(DISTINCT order_id) AS Avg_Order_Value
+FROM dbo.pizza_sales
+GO
+/* 3) Total Pizza Sold */
+CREATE OR ALTER VIEW dbo.vw_KPI_3_Total_Pizza_Sold AS
+SELECT SUM(quantity) AS Total_Pizza_Sold
+FROM dbo.pizza_sales
+GO
+
+
+/* 4) Total Orders */
+CREATE OR ALTER VIEW dbo.vw_KPI_4_Total_Orders AS
+SELECT COUNT(DISTINCT order_id) AS Total_Orders
+FROM dbo.pizza_sales
+GO
+/* 5) Average Pizzas per Order */
+CREATE OR ALTER VIEW dbo.vw_KPI_5_Avg_Pizzas_Per_Order AS
+SELECT CAST(
+         CAST(SUM(quantity) AS DECIMAL(10,2)) /
+         CAST(COUNT(DISTINCT order_id) AS DECIMAL(10,2))
+       AS DECIMAL(10,2)) AS AVG_Pizzas_Per_Order
+FROM dbo.pizza_sales
+GO
+
+/* ================== Chart Views ================== */
+
+--Total Pizza Sold  By Category
+CREATE OR ALTER VIEW dbo.vw_Chart_1_Total_Pizza_Sold_Per_Category AS
+select pizza_category,SUM(quantity) [Pizza Sold By Category]
+from pizza_sales
+group by pizza_category
+go
+
+--/* Daily Trend for Total Orders */
+CREATE OR ALTER VIEW dbo.vw_Chart_1_Daily_Trend_Total_Orders AS
+select 
+DATEPART(WEEKDAY,order_date)[Num Day],
+DATENAME(WEEKDAY,order_date)[Name Day],
+COUNT(DISTINCT order_id) AS [Total_Orders]
+from pizza_sales
+Group by DATEPART(WEEKDAY,order_date),DATENAME(WEEKDAY,order_date)
+go
+/* [2] Monthly Trend for Total Orders */
+CREATE OR ALTER VIEW dbo.vw_Chart_2_Monthly_Trend_Total_Orders AS
+select 
+DATEPART(MONTH,order_date)[Num month],
+DATENAME(MONTH,order_date)[Name month],
+COUNT(DISTINCT order_id) AS [Total_Orders]
+from pizza_sales
+Group by DATEPART(MONTH,order_date),DATENAME(MONTH,order_date)
+GO
+
+/* [3] Percentage of Sales by pizza Category (all data) */
+CREATE OR ALTER VIEW dbo.vw_Chart_3_Pct_Sales_By_Category AS
+SELECT 
+    pizza_category,
+    ROUND(SUM(total_price), 2) AS Total_Sales_per_Categroy,
+    ROUND(
+        SUM(total_price) * 100.0 /
+        (SELECT SUM(total_price) FROM dbo.pizza_sales),
+    2) AS PCT
+FROM dbo.pizza_sales
+GROUP BY pizza_category
+go
+
+/* [4] Percentage of Sales by pizza Size (all data) */
+CREATE OR ALTER VIEW dbo.vw_Chart_4_Pct_Sales_By_Size AS
+SELECT 
+    pizza_size,
+    ROUND(SUM(total_price), 2) AS Total_Sales,
+    ROUND(
+        SUM(total_price) * 100.0 /
+        (SELECT SUM(total_price) FROM dbo.pizza_sales),
+    2) AS PST
+FROM dbo.pizza_sales
+GROUP BY pizza_size;
+GO
+
+
+/* ================== Top 5 Best Sellers ================== */
+CREATE OR ALTER VIEW dbo.vw_Top5_Pizzas_By_Revenue AS
+select TOP 5
+pizza_name,ROUND(sum(total_price),2) AS Total_Revenue
+from pizza_sales
+group by pizza_name
+order by Total_Revenue DESC
+GO
+
+/* ================== BOTTOM 5 Best Sellers ================== */
+
+CREATE OR ALTER VIEW dbo.vw_Bottom5_Pizzas_By_Revenue AS
+select TOP 5
+pizza_name,ROUND(sum(total_price),2) AS Total_Revenue
+from pizza_sales
+group by pizza_name
+order by Total_Revenue
+GO
+
+CREATE OR ALTER VIEW dbo.vw_Top5_Pizzas_By_Quantity AS
+select TOP 5
+pizza_name,ROUND(SUM(quantity), 2) AS Total_Quantity
+from pizza_sales
+group by pizza_name
+order by Total_Quantity DESC
+GO
+
+CREATE OR ALTER VIEW dbo.vw_Bottom5_Pizzas_By_Quantity AS
+select TOP 5
+pizza_name,ROUND(SUM(quantity), 2) AS Total_Quantity
+from pizza_sales
+group by pizza_name
+order by Total_Quantity 
+GO
+
+CREATE OR ALTER VIEW dbo.vw_Top5_Pizzas_By_Orders AS
+select TOP 5
+pizza_name,COUNT(DISTINCT order_id) AS Total_Orders
+from pizza_sales
+group by pizza_name
+order by Total_Orders DESC
+GO
+
+CREATE OR ALTER VIEW dbo.vw_Bottom5_Pizzas_By_Orders AS
+select TOP 5
+pizza_name,COUNT(DISTINCT order_id) AS Total_Orders
+from pizza_sales
+group by pizza_name
+order by Total_Orders 
+GO
+
+/* ====== Check: compare these with the Power BI cards (no slicers selected) ====== */
+SELECT * FROM dbo.vw_KPI_1_Total_Revenue;
+SELECT * FROM dbo.vw_KPI_2_Avg_Order_Value;
+SELECT * FROM dbo.vw_KPI_3_Total_Pizza_Sold;
+SELECT * FROM dbo.vw_KPI_4_Total_Orders;
+SELECT * FROM dbo.vw_KPI_5_Avg_Pizzas_Per_Order;
+GO
